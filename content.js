@@ -1,9 +1,9 @@
 // claude.ai の入力欄を監視し、全角の英数字・記号を半角に変換する。
-// mode: "width" = 全角→半角のみ / "code" = さらに「エービー」「ハイフン」等を変換 / "off" = 何もしない
+// mode: "code" = 全角の英数字・ハイフンを半角にし、「エービー」「ハイフン」等も変換 / "off" = 通常の音声入力（何もしない）
 (() => {
-  let mode = "width";
+  let mode = "off";
   let composing = false;
-  const LABELS = { width: "半角変換: オン（英数字・ハイフンのみ）", code: "半角変換: コードモード（読み→英数字も変換）", off: "半角変換: オフ" };
+  const LABELS = { code: "コードモード: オン（英数字・ハイフンに変換）", off: "通常の音声入力（変換なし）" };
 
   // 対象は 数字・アルファベット・ハイフン のみ。他の全角記号や日本語には触らない。
   const AN = "A-Za-z0-9\\uFF10-\\uFF19\\uFF21-\\uFF3A\\uFF41-\\uFF5A";
@@ -32,9 +32,9 @@
   ];
 
   function convert(s) {
-    if (mode === "off") return s;
+    if (mode !== "code") return s;
     let t = toHalf(s);
-    if (mode === "code") {
+    {
       for (const [re, to] of RULES) t = t.replace(re, to);
       // コードの文字どうしの間の空白を詰める（例: "A B 1 2" → "AB12"）
       t = t.replace(/(?<=[A-Za-z0-9-])[ \u3000]+(?=[A-Za-z0-9-])/g, "");
@@ -43,9 +43,17 @@
   }
 
   // 入力欄（サイドバー外で表示中の contenteditable / textarea）
+
+  // 本物のチャット入力欄を選ぶ：表示中で、画面内の一番下にあるもの（ProseMirror を優先）
   function findComposer() {
-    const all = document.querySelectorAll('div[contenteditable="true"], textarea');
-    return Array.from(all).find((el) => !el.closest("nav, aside") && el.offsetParent !== null) || null;
+    const vis = Array.from(
+      document.querySelectorAll('div[contenteditable="true"], textarea')
+    ).filter((el) => !el.closest("nav, aside") && el.offsetParent !== null);
+    const pm = vis.filter((el) => el.classList.contains("ProseMirror"));
+    const pool = pm.length ? pm : vis;
+    const inView = pool.filter((el) => el.getBoundingClientRect().bottom <= innerHeight + 2);
+    const list = inView.length ? inView : pool;
+    return list.sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom)[0] || null;
   }
 
   // ---- contenteditable ----
@@ -120,6 +128,9 @@
     if (mode === "off" || composing) return;
     const el = findComposer();
     if (!el) return;
+    // ユーザーが別の入力箇所（メール文面の編集欄など）を操作中なら、フォーカスを奪わない
+    const ae = document.activeElement;
+    if (ae && ae !== el && (ae.isContentEditable || /^(TEXTAREA|INPUT)$/.test(ae.tagName))) return;
     el.tagName === "TEXTAREA" ? fixField(el) : fixEditable(el);
   }, 300);
 

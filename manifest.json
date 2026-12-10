@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Claude Voice Hotkey",
-  "version": "1.1.1",
-  "description": "ショートカットで Claude Code のタブのマイク入力を開始し、入力欄の全角の数字・英字・ハイフンを半角に変換します。",
+  "version": "1.2.0",
+  "description": "ショートカットで Claude Code のタブのマイク入力を開始します。コードモードでは、音声入力の結果を半角の英数字・ハイフンに変換します。",
   "permissions": [
     "tabs",
     "scripting",
@@ -26,7 +26,7 @@
       "suggested_key": {
         "default": "Alt+Shift+H"
       },
-      "description": "半角変換モードの切り替え（半角 → コード → オフ）"
+      "description": "コードモードのオン/オフ切り替え"
     }
   },
   "action": {
