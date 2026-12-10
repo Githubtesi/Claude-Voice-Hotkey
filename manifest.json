@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Claude Voice Hotkey",
+  "version": "1.0.0",
+  "description": "ショートカットキーで Claude Code のタブを前面に出し、マイク入力ボタンをクリックします。",
+  "permissions": ["tabs", "scripting"],
+  "host_permissions": ["https://claude.ai/*"],
+  "background": { "service_worker": "background.js" },
+  "commands": {
+    "activate-voice": {
+      "suggested_key": { "default": "Ctrl+Shift+Space", "mac": "Command+Shift+Space" },
+      "description": "Claude Code のタブへ移動してマイク入力を開始/停止"
+    }
+  }
+}

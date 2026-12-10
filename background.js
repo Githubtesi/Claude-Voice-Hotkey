@@ -1,0 +1,92 @@
+// 対象タブのURLパターン（上から順に優先）
+const TAB_PATTERNS = ["https://claude.ai/code*", "https://claude.ai/*"];
+
+async function findTarget() {
+  for (const pattern of TAB_PATTERNS) {
+    const tabs = await chrome.tabs.query({ url: pattern });
+    if (tabs.length === 0) continue;
+    // 現在アクティブなものがあればそれを優先、なければ最近使ったもの
+    tabs.sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0));
+    return tabs[0];
+  }
+  return null;
+}
+
+// ページ内で実行される関数（シリアライズされるので外部変数は使えない）
+function clickMic() {
+  const LABEL_RE = /voice|dictat|microphone|speech|\bmic\b|音声|マイク|ディクテ/i;
+  const EXCLUDE_RE = /more|option|menu|pin|その他|オプション|メニュー|ピン/i;
+
+  const isUsable = (b) =>
+    !b.disabled &&
+    !b.closest("nav, aside, header") && // サイドバーなどは対象外
+    b.getAttribute("aria-haspopup") !== "menu" && // 3点リーダー等のメニューボタンは除外
+    b.offsetParent !== null; // 非表示は除外
+
+  const labelOf = (b) =>
+    [b.getAttribute("aria-label"), b.getAttribute("title"), b.getAttribute("data-testid")]
+      .filter(Boolean)
+      .join(" ");
+
+  // 入力欄（サイドバー外・表示中のもの）を探す
+  const input = Array.from(
+    document.querySelectorAll('div[contenteditable="true"], textarea')
+  ).find((el) => !el.closest("nav, aside") && el.offsetParent !== null);
+
+  if (!input) return { ok: false, labels: [], reason: "入力欄が見つかりません" };
+  input.focus();
+
+  // 入力欄から親をたどり、近くにあるマイクボタンだけを探す（最大8階層）
+  let el = input;
+  let lastButtons = [];
+  for (let depth = 0; el && depth < 8; depth++, el = el.parentElement) {
+    const buttons = Array.from(el.querySelectorAll("button, [role='button']")).filter(isUsable);
+    lastButtons = buttons;
+    const hit = buttons.find((b) => {
+      const t = labelOf(b);
+      return LABEL_RE.test(t) && !EXCLUDE_RE.test(t);
+    });
+    if (hit) {
+      hit.click();
+      return { ok: true, label: labelOf(hit) };
+    }
+  }
+  return { ok: false, labels: lastButtons.map(labelOf).filter(Boolean) };
+}
+
+async function runOnTab(tabId) {
+  // ボタンがまだ描画されていない場合に備えて数回リトライ
+  for (let i = 0; i < 5; i++) {
+    const [res] = await chrome.scripting.executeScript({
+      target: { tabId },
+      func: clickMic,
+    });
+    if (res?.result?.ok) return res.result;
+    if (i === 4) return res?.result;
+    await new Promise((r) => setTimeout(r, 300));
+  }
+}
+
+chrome.commands.onCommand.addListener(async (command) => {
+  if (command !== "activate-voice") return;
+
+  const tab = await findTarget();
+  if (!tab) {
+    console.warn("[Claude Voice] 対象タブが見つかりません。claude.ai/code を開いてください。");
+    return;
+  }
+
+  await chrome.windows.update(tab.windowId, { focused: true });
+  await chrome.tabs.update(tab.id, { active: true });
+  await new Promise((r) => setTimeout(r, 150)); // タブ切替の描画待ち
+
+  const result = await runOnTab(tab.id);
+  if (result?.ok) {
+    console.log("[Claude Voice] クリックしました:", result.label);
+  } else {
+    console.warn(
+      "[Claude Voice] マイクボタンが見つかりません。LABEL_RE を調整してください。ページ上のラベル一覧:",
+      result?.labels
+    );
+  }
+});
