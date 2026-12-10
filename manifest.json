@@ -1,15 +1,46 @@
 {
   "manifest_version": 3,
   "name": "Claude Voice Hotkey",
-  "version": "1.0.0",
-  "description": "ショートカットキーで Claude Code のタブを前面に出し、マイク入力ボタンをクリックします。",
-  "permissions": ["tabs", "scripting"],
-  "host_permissions": ["https://claude.ai/*"],
-  "background": { "service_worker": "background.js" },
+  "version": "1.1.1",
+  "description": "ショートカットで Claude Code のタブのマイク入力を開始し、入力欄の全角の数字・英字・ハイフンを半角に変換します。",
+  "permissions": [
+    "tabs",
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://claude.ai/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
   "commands": {
     "activate-voice": {
-      "suggested_key": { "default": "Ctrl+Shift+Space", "mac": "Command+Shift+Space" },
+      "suggested_key": {
+        "default": "Ctrl+Shift+Space",
+        "mac": "Command+Shift+Space"
+      },
       "description": "Claude Code のタブへ移動してマイク入力を開始/停止"
+    },
+    "cycle-width-mode": {
+      "suggested_key": {
+        "default": "Alt+Shift+H"
+      },
+      "description": "半角変換モードの切り替え（半角 → コード → オフ）"
     }
-  }
+  },
+  "action": {
+    "default_title": "Claude Voice Hotkey"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://claude.ai/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
 }

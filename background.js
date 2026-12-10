@@ -90,3 +90,27 @@ chrome.commands.onCommand.addListener(async (command) => {
     );
   }
 });
+
+// ---- 半角変換モード（off / width / code）----
+const MODES = ["width", "code", "off"];
+const BADGE = { width: "半", code: "コ", off: "" };
+
+async function getMode() {
+  const { mode } = await chrome.storage.local.get("mode");
+  return MODES.includes(mode) ? mode : "width";
+}
+async function showBadge(mode) {
+  await chrome.action.setBadgeText({ text: BADGE[mode] });
+  await chrome.action.setBadgeBackgroundColor({ color: mode === "code" ? "#b45309" : "#0f6b6b" });
+}
+
+chrome.commands.onCommand.addListener(async (command) => {
+  if (command !== "cycle-width-mode") return;
+  const cur = await getMode();
+  const next = MODES[(MODES.indexOf(cur) + 1) % MODES.length];
+  await chrome.storage.local.set({ mode: next });
+  await showBadge(next);
+});
+
+chrome.runtime.onInstalled.addListener(async () => showBadge(await getMode()));
+chrome.runtime.onStartup.addListener(async () => showBadge(await getMode()));
